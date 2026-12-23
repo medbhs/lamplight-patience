@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SLINT_BACKEND: winit-software
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Format and lint
+            run: |
+              cargo fmt --check
+              cargo clippy --locked --all-targets -- -D warnings
+              shellcheck packaging/*.sh
+              actionlint
+          - name: Tests
+            run: |
+              cargo test --locked
+          - name: Interface tests
+            run: |
+              cargo build --locked --examples
+              for game in klondike spider; do
+                xvfb-run -a -s "-screen 0 1400x900x24" target/docker/debug/examples/drive target/docker/shots $game
+              done
+          - name: Licences and advisories
+            run: |
+              packaging/check-tree.sh
+              cargo deny --locked check
+              python3 packaging/third-party-licenses.py --check
+              desktop-file-validate packaging/lamplight-patience.desktop
+              appstreamcli validate --no-net packaging/lamplight-patience.metainfo.xml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ${{ matrix.name }}
+        env:
+          SCRIPT: ${{ matrix.run }}
+        run: packaging/docker.sh bash -euxc "$SCRIPT"
+
+  packages:
+    name: Packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          packaging/docker.sh packaging/build-deb.sh
+          packaging/docker.sh packaging/build-appimage.sh
+      - name: Test on clean systems
+        run: packaging/test-packages.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/*
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          packaging/flatpak/build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error

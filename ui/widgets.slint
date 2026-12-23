@@ -1,0 +1,99 @@
+export global Look {
+    in property <int> table: 0;
+    out property <color> deep: table == 0 ? #131a33 : table == 1 ? #0c2436 : #2b1a22;
+    out property <color> lit: table == 0 ? #3b4677 : table == 1 ? #2a5f7c : #744250;
+    out property <color> panel: table == 0 ? #202a4d : table == 1 ? #153a50 : #43283a;
+    out property <color> amber: #f2b03d;
+    out property <color> cream: #fbf4e4;
+    out property <color> quiet: #fbf4e4a8;
+}
+
+export component Btn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: true;
+    in property <bool> strong: false;
+    callback pressed();
+    height: 34px;
+    min-width: text.preferred-width + 28px;
+    horizontal-stretch: 0;
+    border-radius: 17px;
+    opacity: active ? 1 : 0.38;
+    background: strong ? (touch.has-hover && active ? #ffc968 : Look.amber)
+        : touch.has-hover && active ? #ffffff2e : #ffffff14;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: active;
+    accessible-action-default => { if active { root.pressed(); } }
+    text := Text {
+        text: root.label;
+        font-size: 14px;
+        font-weight: root.strong ? 700 : 500;
+        color: root.strong ? #2a1c05 : Look.cream;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.active;
+        mouse-cursor: root.active ? pointer : default;
+        clicked => { root.pressed(); }
+    }
+}
+
+export component Choice inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> names;
+    in-out property <int> chosen;
+    callback changed-by-player();
+    spacing: 8px;
+    Text {
+        text: root.label;
+        width: 130px;
+        color: Look.quiet;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+    for name[i] in root.names: Btn {
+        label: name;
+        strong: i == root.chosen;
+        pressed => {
+            root.chosen = i;
+            root.changed-by-player();
+        }
+    }
+    Rectangle { horizontal-stretch: 1; }
+}
+
+export component Panel inherits Rectangle {
+    in property <string> title;
+    in property <length> panel-width: 560px;
+    background: #05081499;
+    TouchArea { scroll-event => { accept } }
+    Rectangle {
+        width: min(root.panel-width, root.width - 32px);
+        height: inner.preferred-height;
+        border-radius: 16px;
+        background: Look.panel;
+        border-width: 1px;
+        border-color: #f2b03d66;
+        drop-shadow-blur: 40px;
+        drop-shadow-color: #00000090;
+        inner := VerticalLayout {
+            padding: 26px;
+            spacing: 14px;
+            Text {
+                text: root.title;
+                color: Look.amber;
+                font-size: 24px;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            @children
+        }
+    }
+}
+
+export component Body inherits Text {
+    color: Look.cream;
+    font-size: 15px;
+    wrap: word-wrap;
+}

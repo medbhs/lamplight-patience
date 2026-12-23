@@ -1,0 +1,40 @@
+# Run cargo-sources.py first; it writes cargo-sources.json from Cargo.lock.
+app-id: io.github.medbhs.LamplightPatience
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: lamplight-patience
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  - --socket=pulseaudio
+modules:
+  - name: lamplight-patience
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_NET_OFFLINE: "true"
+    build-commands:
+      - cargo build --release --locked --offline --bin lamplight-patience
+      - packaging/stage.sh target/release/lamplight-patience /app
+      # Flatpak shows only files named after the application ID.
+      - |
+        id=$FLATPAK_ID; old=lamplight-patience; cd /app/share
+        find icons -name "$old.*" | while read -r f; do mv "$f" "${f%/*}/$id.${f##*.}"; done
+        rm -r icons/hicolor/22x22
+        mv applications/$old.desktop applications/$id.desktop
+        sed -i "s/^\(Icon\|StartupWMClass\)=.*/\1=$id/" applications/$id.desktop
+        sed -i "s|$old\.desktop|$id.desktop|" metainfo/$id.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - target
+          - dist
+          - .git
+      - cargo-sources.json

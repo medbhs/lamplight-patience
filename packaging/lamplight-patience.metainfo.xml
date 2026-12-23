@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.medbhs.LamplightPatience</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Lamplight Patience</name>
+  <summary>Play Klondike and Spider patience</summary>
+  <developer id="io.github.medbhs">
+    <name>The Lamplight Patience contributors</name>
+  </developer>
+  <description>
+    <p>Two complete solitaire card games with original artwork, played on a lamplit table and kept simple: no adverts, no account and no network access.</p>
+    <ul>
+      <li>Klondike, drawing one or three cards, with standard, Vegas or no scoring</li>
+      <li>Spider with one, two or four suits</li>
+      <li>Unlimited undo and redo, hints, and an automatic move</li>
+      <li>Numbered deals to replay, and statistics for each game</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">lamplight-patience.desktop</launchable>
+  <provides>
+    <binary>lamplight-patience</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+    <category>CardGame</category>
+  </categories>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.9.0" date="2026-12-23"/>
+  </releases>
+</component>

@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Lamplight Patience
+GenericName=Card Game
+Comment=Play Klondike and Spider patience
+Exec=lamplight-patience
+Icon=lamplight-patience
+Terminal=false
+StartupNotify=true
+Categories=Game;CardGame;
+Keywords=cards;patience;solitaire;klondike;spider;
+StartupWMClass=lamplight-patience
+Actions=klondike;spider;
+
+[Desktop Action klondike]
+Name=Play Klondike
+Exec=lamplight-patience --klondike
+
+[Desktop Action spider]
+Name=Play Spider
+Exec=lamplight-patience --spider

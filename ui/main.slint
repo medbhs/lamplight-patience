@@ -1,0 +1,399 @@
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { Look, Btn, Choice, Panel, Body } from "widgets.slint";
+export { Look }
+
+export struct Sprite {
+    picture: image,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    opacity: float,
+    lifted: bool,
+}
+
+export struct Spot { x: length, y: length, w: length, h: length, label: string }
+
+export struct StatRow { name: string, played: string, won: string, streak: string, time: string, score: string }
+
+export enum Screen { home, table }
+export enum Dialog { none, options, statistics, help, about, leave, won, stuck, clear }
+export enum Action {
+    klondike, spider, new-game, restart, undo, redo, hint, auto-move, finish, deal, home,
+    options, statistics, help, about, dismiss, leave, clear-statistics, toggle-sound,
+}
+
+component GameTile inherits Rectangle {
+    in property <string> name;
+    in property <string> about;
+    in property <string> button;
+    in property <[image]> pictures;
+    callback chosen();
+    border-radius: 18px;
+    background: touch.has-hover ? #ffffff1f : #ffffff10;
+    border-width: 1px;
+    border-color: touch.has-hover ? Look.amber : #ffffff22;
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(); } }
+    VerticalLayout {
+        padding: 26px;
+        spacing: 12px;
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 120px;
+            property <length> card-h: min(self.height, 210px);
+            property <length> card-w: card-h / 1.4;
+            for picture[i] in root.pictures: Image {
+                source: picture;
+                width: parent.card-w;
+                height: parent.card-h;
+                x: (parent.width - parent.card-w * (1 + 0.45 * (root.pictures.length - 1))) / 2 + i * 0.45 * parent.card-w;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+        Text { text: root.name; color: Look.cream; font-size: 26px; font-weight: 700; }
+        Text { text: root.about; color: Look.quiet; font-size: 15px; wrap: word-wrap; min-height: 60px; }
+        HorizontalLayout {
+            alignment: start;
+            Btn { label: root.button; strong: true; pressed => { root.chosen(); } }
+        }
+    }
+}
+
+component StatLine inherits HorizontalLayout {
+    in property <StatRow> entry;
+    in property <color> tint: Look.cream;
+    Text { text: entry.name; color: tint; font-size: 14px; width: 170px; }
+    for value in [entry.played, entry.won, entry.streak, entry.time, entry.score]: Text {
+        text: value;
+        color: tint;
+        font-size: 14px;
+        horizontal-alignment: right;
+        horizontal-stretch: 1;
+        width: 86px;
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Lamplight Patience";
+    icon: @image-url("../packaging/icons/hicolor/scalable/apps/lamplight-patience.svg");
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    min-width: 860px;
+    min-height: 580px;
+    background: Look.deep;
+
+    in property <Screen> screen: home;
+    in property <Dialog> dialog: none;
+    in property <string> dialog-text;
+    in property <string> version;
+    in property <string> status;
+    in property <string> message;
+    in property <bool> can-undo;
+    in property <bool> can-finish;
+    in property <string> klondike-button: "Play";
+    in property <string> spider-button: "Play";
+    in property <[Sprite]> sprites;
+    in property <[Spot]> slots;
+    in property <[Spot]> glows;
+    in property <[image]> klondike-pictures;
+    in property <[image]> spider-pictures;
+    in property <[image]> backs;
+    in property <[StatRow]> statistics;
+    in property <bool> sound-available: true;
+
+    in-out property <int> draw;
+    in-out property <int> scoring;
+    in-out property <int> timed;
+    in-out property <int> suits;
+    in-out property <int> sound;
+    in-out property <int> motion;
+    in-out property <int> card-back;
+    in-out property <int> table-colour;
+
+    out property <length> table-top: table.absolute-position.y;
+    out property <length> table-width: table.width;
+    out property <length> table-height: table.height;
+
+    callback act(Action);
+    callback settings-changed();
+    callback resized();
+    callback grab(length, length);
+    callback drag(length, length);
+    callback release(length, length);
+    callback send-home();
+
+    changed table-width => { root.resized(); }
+    changed table-height => { root.resized(); }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.act(root.dialog != Dialog.none ? Action.dismiss : Action.home);
+                return accept;
+            }
+            if root.dialog != Dialog.none { return reject; }
+            if event.text == Key.F1 { root.act(Action.help); return accept; }
+            if root.screen != Screen.table { return reject; }
+            if event.modifiers.control && (event.text == "a" || event.text == "A") {
+                // One move for each press, however long the keys are held.
+                if !event.repeat { root.act(Action.auto-move); }
+                return accept;
+            }
+            if event.modifiers.control && (event.text == "y" || event.text == "Y") { root.act(Action.redo); return accept; }
+            if event.text == "z" || event.text == "u" { root.act(Action.undo); return accept; }
+            if event.text == "h" { root.act(Action.hint); return accept; }
+            if event.text == "n" || event.text == Key.F2 { root.act(Action.new-game); return accept; }
+            if event.text == "r" { root.act(Action.restart); return accept; }
+            if event.text == "d" || event.text == " " { root.act(Action.deal); return accept; }
+            if event.text == "f" { root.act(Action.finish); return accept; }
+            if event.text == "m" { root.act(Action.toggle-sound); return accept; }
+            reject
+        }
+    }
+    forward-focus: keys;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    // Lamplight falling on the table from above.
+    Rectangle {
+        background: @radial-gradient(circle, Look.lit 0%, Look.deep 100%);
+        width: max(root.width, root.height) * 1.7;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: -self.height * 0.42;
+    }
+
+    if root.screen == Screen.home: VerticalLayout {
+        padding: 48px;
+        spacing: 8px;
+        Text { text: "Lamplight Patience"; color: Look.amber; font-size: 44px; font-weight: 800; }
+        Text { text: "Two games of patience for a quiet evening."; color: Look.quiet; font-size: 17px; }
+        Rectangle { height: 20px; }
+        HorizontalLayout {
+            spacing: 24px;
+            vertical-stretch: 1;
+            GameTile {
+                width: (root.width - 120px) / 2;
+                name: "Klondike";
+                about: "Seven columns and one deck. Build each suit from ace to king.";
+                button: root.klondike-button;
+                pictures: root.klondike-pictures;
+                chosen => { root.act(Action.klondike); }
+            }
+            GameTile {
+                width: (root.width - 120px) / 2;
+                name: "Spider";
+                about: "Ten columns and two decks, with one, two or four suits. Gather eight full runs.";
+                button: root.spider-button;
+                pictures: root.spider-pictures;
+                chosen => { root.act(Action.spider); }
+            }
+        }
+        Rectangle { height: 16px; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Btn { label: "Options"; pressed => { root.act(Action.options); } }
+            Btn { label: "Statistics"; pressed => { root.act(Action.statistics); } }
+            Btn { label: "How to play"; pressed => { root.act(Action.help); } }
+            Btn { label: "About"; pressed => { root.act(Action.about); } }
+        }
+    }
+
+    VerticalLayout {
+        visible: root.screen == Screen.table;
+        Rectangle {
+            height: 54px;
+            background: #0000003d;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 18px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 8px;
+                Btn { label: "Games"; pressed => { root.act(Action.home); } }
+                Btn { label: "New"; pressed => { root.act(Action.new-game); } }
+                Btn { label: "Restart"; pressed => { root.act(Action.restart); } }
+                Btn { label: "Undo"; active: root.can-undo; pressed => { root.act(Action.undo); } }
+                Btn { label: "Hint"; pressed => { root.act(Action.hint); } }
+                if root.can-finish: Btn { label: "Finish"; strong: true; pressed => { root.act(Action.finish); } }
+                Btn { label: "Options"; pressed => { root.act(Action.options); } }
+                Btn { label: "Help"; pressed => { root.act(Action.help); } }
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: root.status;
+                    color: Look.cream;
+                    font-size: 15px;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+        table := Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            for slot in root.slots: Rectangle {
+                x: slot.x; y: slot.y; width: slot.w; height: slot.h;
+                border-radius: self.width * 0.075;
+                border-width: 1.5px;
+                border-color: #fbf4e440;
+                background: #0000001f;
+                Text {
+                    text: slot.label;
+                    color: #fbf4e466;
+                    font-size: slot.w * 0.3;
+                }
+            }
+            for sprite in root.sprites: Rectangle {
+                x: sprite.x; y: sprite.y; width: sprite.w; height: sprite.h;
+                opacity: sprite.opacity;
+                if sprite.lifted: Rectangle {
+                    x: 5px; y: 7px;
+                    width: 100%; height: 100%;
+                    border-radius: self.width * 0.075;
+                    background: #00000050;
+                }
+                Image { source: sprite.picture; width: 100%; height: 100%; image-fit: fill; }
+            }
+            for glow in root.glows: Rectangle {
+                x: glow.x - 3px; y: glow.y - 3px; width: glow.w + 6px; height: glow.h + 6px;
+                border-radius: glow.w * 0.09;
+                border-width: 4px;
+                border-color: Look.amber;
+                background: #f2b03d26;
+            }
+            surface := TouchArea {
+                pointer-event(event) => {
+                    if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                        root.grab(self.mouse-x, self.mouse-y);
+                    } else if event.kind == PointerEventKind.cancel
+                        || (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                        root.release(self.mouse-x, self.mouse-y);
+                    } else if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                        root.send-home();
+                    }
+                }
+                moved => { root.drag(self.mouse-x, self.mouse-y); }
+            }
+            if root.message != "": Rectangle {
+                y: parent.height - 70px;
+                width: note.preferred-width + 44px;
+                height: 42px;
+                border-radius: 21px;
+                background: #0b1024e6;
+                border-width: 1px;
+                border-color: #f2b03d88;
+                note := Text { text: root.message; color: Look.cream; font-size: 15px; }
+            }
+        }
+    }
+
+    if root.dialog == Dialog.options: Panel {
+        title: "Options";
+        panel-width: 610px;
+        Choice { label: "Klondike draw"; names: ["One card", "Three cards"]; chosen <=> root.draw; changed-by-player => { root.settings-changed(); } }
+        Choice { label: "Klondike scoring"; names: ["Standard", "Vegas", "None"]; chosen <=> root.scoring; changed-by-player => { root.settings-changed(); } }
+        Choice { label: "Klondike timer"; names: ["On", "Off"]; chosen <=> root.timed; changed-by-player => { root.settings-changed(); } }
+        Choice { label: "Spider suits"; names: ["One", "Two", "Four"]; chosen <=> root.suits; changed-by-player => { root.settings-changed(); } }
+        Body { text: "Game rules take effect with the next new game."; color: Look.quiet; font-size: 13px; }
+        Choice { label: "Sound"; names: ["On", "Off"]; chosen <=> root.sound; changed-by-player => { root.settings-changed(); } }
+        if !root.sound-available: Body { text: "No audio player was found. Install pipewire-bin or alsa-utils to hear sounds."; color: Look.quiet; font-size: 13px; }
+        Choice { label: "Animation"; names: ["On", "Off"]; chosen <=> root.motion; changed-by-player => { root.settings-changed(); } }
+        Choice { label: "Table"; names: ["Dusk", "Harbour", "Plum"]; chosen <=> root.table-colour; changed-by-player => { root.settings-changed(); } }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            Text { text: "Card back"; width: 124px; color: Look.quiet; font-size: 14px; vertical-alignment: center; }
+            for picture[i] in root.backs: Rectangle {
+                width: 66px;
+                height: 90px;
+                border-radius: 8px;
+                border-width: i == root.card-back ? 3px : 0px;
+                border-color: Look.amber;
+                accessible-role: button;
+                accessible-label: "Card back " + (i + 1);
+                Image { source: picture; width: 56px; height: 78.4px; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.card-back = i; root.settings-changed(); } }
+            }
+        }
+        HorizontalLayout { alignment: end; Btn { label: "Done"; strong: true; pressed => { root.act(Action.dismiss); } } }
+    }
+
+    if root.dialog == Dialog.statistics || root.dialog == Dialog.clear: Panel {
+        title: "Statistics";
+        panel-width: 690px;
+        StatLine { tint: Look.quiet; entry: { name: "", played: "Played", won: "Won", streak: "Best streak", time: "Best time", score: "Best score" }; }
+        for line in root.statistics: StatLine { entry: line; }
+        if root.dialog == Dialog.clear: Body { text: "Erase every statistic? This cannot be undone."; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Btn { label: root.dialog == Dialog.clear ? "Erase" : "Erase statistics…"; pressed => { root.act(Action.clear-statistics); } }
+            Btn { label: root.dialog == Dialog.clear ? "Keep" : "Done"; strong: true; pressed => { root.act(Action.dismiss); } }
+        }
+    }
+
+    if root.dialog == Dialog.help: Panel {
+        title: "How to play";
+        panel-width: 680px;
+        Body { text: "Klondike: build columns downward in alternating warm and cool suits, and move aces up to kings into the four piles on the right. Only a king may fill an empty column. Click the stock to turn cards."; }
+        Body { text: "Spider: build columns downward in any suit, but only runs of a single suit move together. A full run from king to ace leaves the table. Click the stock to deal a row; every column must hold a card first."; }
+        Body { text: "The court cards are the moth (jack), the moon (queen) and the sun (king)."; }
+        Body { text: "Drag cards to move them, or double-click to send one to the best place. In Klondike, right-click sends every card it can to the piles on the right."; }
+        Body { text: "Ctrl+A plays one useful move for you. It never deals from the stock, and undo takes it back like any other move."; }
+        Body {
+            color: Look.quiet;
+            text: "Keys:  N new   R restart   Z undo   Ctrl+Y redo   H hint   Ctrl+A automatic move   D or Space deal   F finish   M sound   Esc back";
+        }
+        HorizontalLayout { alignment: end; Btn { label: "Done"; strong: true; pressed => { root.act(Action.dismiss); } } }
+    }
+
+    // Slint's royalty-free licence requires its AboutSlint credit to stay reachable from here.
+    if root.dialog == Dialog.about: Panel {
+        title: "Lamplight Patience";
+        panel-width: 520px;
+        Body { text: "Version " + root.version; }
+        Body { text: "Klondike and Spider for the Linux desktop, with original artwork and sounds. Free software under the MIT License. It comes with no warranty."; }
+        Body { text: "An independent project, not affiliated with or endorsed by the makers of any other card game."; color: Look.quiet; font-size: 13px; }
+        AboutSlint { preferred-height: 90px; }
+        HorizontalLayout { alignment: end; Btn { label: "Done"; strong: true; pressed => { root.act(Action.dismiss); } } }
+    }
+
+    if root.dialog == Dialog.leave: Panel {
+        title: "Leave this game?";
+        panel-width: 440px;
+        Body { text: "It will count as a loss in your statistics."; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Btn { label: "New game"; pressed => { root.act(Action.leave); } }
+            Btn { label: "Keep playing"; strong: true; pressed => { root.act(Action.dismiss); } }
+        }
+    }
+
+    if root.dialog == Dialog.stuck: Panel {
+        title: "No useful move found";
+        panel-width: 460px;
+        Body { text: "You can undo and try another way, or begin again."; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Btn { label: "Restart"; pressed => { root.act(Action.restart); } }
+            Btn { label: "New game"; pressed => { root.act(Action.new-game); } }
+            Btn { label: "Keep looking"; strong: true; pressed => { root.act(Action.dismiss); } }
+        }
+    }
+
+    if root.dialog == Dialog.won: Panel {
+        title: "The table is clear";
+        panel-width: 460px;
+        Body { text: root.dialog-text; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Btn { label: "Games"; pressed => { root.act(Action.home); } }
+            Btn { label: "Play again"; strong: true; pressed => { root.act(Action.new-game); } }
+        }
+    }
+}

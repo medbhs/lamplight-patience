@@ -1,0 +1,24 @@
+/target
+/dist
+
+# Reference material that belongs to others or is private to a developer. Never publish it.
+*.dll
+*.exe
+*.mui
+*.wma
+*.sht
+/reference/
+/docs/REFERENCE_ANALYSIS.md
+
+# Local files
+.env*
+*.pem
+*.key
+.claude/
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+/packaging/flatpak/cargo-sources.json
+/.flatpak-builder

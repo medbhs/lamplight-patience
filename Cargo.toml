@@ -1,0 +1,31 @@
+[package]
+name = "lamplight-patience"
+version = "0.9.0"
+edition = "2024"
+description = "Klondike and Spider patience for the Linux desktop"
+license = "MIT"
+readme = "README.md"
+keywords = ["cards", "solitaire", "klondike", "spider", "linux"]
+categories = ["games"]
+rust-version = "1.92"
+# Distributed as an application, not as a library on crates.io.
+publish = false
+
+[dependencies]
+slint = "1.18.1"
+# Already part of Slint's own dependency tree; used directly to rasterise the card art.
+resvg = { version = "0.48", default-features = false }
+
+[dev-dependencies]
+# Writes the installed icons; already in Slint's dependency tree.
+png = "0.18"
+
+[build-dependencies]
+slint-build = "1.18.1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true
