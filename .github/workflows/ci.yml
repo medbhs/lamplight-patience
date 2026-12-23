@@ -88,7 +88,8 @@ jobs:
       - name: Build
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          # librsvg2-common lets AppStream read the SVG icon.
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder librsvg2-common
           packaging/flatpak/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

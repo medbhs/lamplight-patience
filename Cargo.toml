@@ -10,6 +10,7 @@ categories = ["games"]
 rust-version = "1.92"
 # Distributed as an application, not as a library on crates.io.
 publish = false
+repository = "https://github.com/medbhs/lamplight-patience"
 
 [dependencies]
 slint = "1.18.1"

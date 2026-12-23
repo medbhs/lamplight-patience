@@ -3,6 +3,9 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: monthly }
+    ignore:
+      # Must stay on the version Slint itself uses; raise it together with slint.
+      - dependency-name: resvg
     groups:
       crates: { patterns: ["*"] }
   - package-ecosystem: github-actions

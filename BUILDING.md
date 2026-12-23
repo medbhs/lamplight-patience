@@ -34,7 +34,8 @@ You need only Docker; the image pins the compiler and tools.
 
 `build-deb.sh` also works without Docker, but then needs a system at least as new as yours to run.
 
-The Flatpak is built from source without network access. With `flatpak-builder` installed:
+The Flatpak is built from source without network access. With `flatpak-builder`
+(and, on Ubuntu, `librsvg2-common`) installed:
 
     python3 packaging/flatpak/cargo-sources.py
     flatpak-builder --user --install --force-clean --install-deps-from=flathub target/flatpak \

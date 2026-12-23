@@ -23,8 +23,8 @@ the cards drift away like paper lanterns.
 
 ## Install
 
-Packages for 64-bit Intel and AMD computers are attached to each release on this repository's
-**Releases** page.
+Packages for 64-bit Intel and AMD computers are attached to each release on the
+[Releases page](https://github.com/medbhs/lamplight-patience/releases).
 
 **AppImage**, for most distributions:
 

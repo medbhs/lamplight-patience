@@ -17,6 +17,9 @@
       <li>Numbered deals to replay, and statistics for each game</li>
     </ul>
   </description>
+  <url type="homepage">https://github.com/medbhs/lamplight-patience</url>
+  <url type="bugtracker">https://github.com/medbhs/lamplight-patience/issues</url>
+  <url type="vcs-browser">https://github.com/medbhs/lamplight-patience</url>
   <launchable type="desktop-id">lamplight-patience.desktop</launchable>
   <provides>
     <binary>lamplight-patience</binary>
